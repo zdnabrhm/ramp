@@ -63,11 +63,11 @@ export function parseShadeNumber(raw: string): ShadeNumber {
 }
 
 export function generatePalette(input: HexColor, options: GenerateOptions = {}): Palette {
-  const algorithm = options.algorithm ?? "uicolors";
-  if (algorithm === "oklch") {
-    return generateOklchPalette(input, options.lockShade);
+  const algorithm = options.algorithm ?? "oklch";
+  if (algorithm === "uicolors") {
+    return generateUiColorsPalette(input, options.lockShade);
   }
-  return generateUiColorsPalette(input, options.lockShade);
+  return generateOklchPalette(input, options.lockShade);
 }
 
 function generateUiColorsPalette(input: HexColor, lockShade?: ShadeNumber): Palette {

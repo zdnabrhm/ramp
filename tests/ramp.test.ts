@@ -46,14 +46,14 @@ describe("parseHex", () => {
 
 describe("generatePalette (uicolors mode)", () => {
   it("matches uicolors.app output for #086839 character-for-character", () => {
-    const palette = generatePalette(parseHex("086839"));
+    const palette = generatePalette(parseHex("086839"), { algorithm: "uicolors" });
     assert.equal(palette.algorithm, "uicolors");
     assert.equal(palette.closestFamily, "Green");
     assert.equal(formatPaletteTable(palette), EXPECTED_086839_TABLE);
   });
 
   it("selects a non-Neutral gray family for low-saturation inputs", () => {
-    const palette = generatePalette(parseHex("#6e7378"));
+    const palette = generatePalette(parseHex("#6e7378"), { algorithm: "uicolors" });
     assert.ok(palette.closestFamily && ["Slate", "Gray", "Zinc", "Stone"].includes(palette.closestFamily));
     assert.notEqual(palette.closestFamily, "Neutral");
     const lockedShades = palette.shades.filter((shade) => shade.locked);
@@ -63,6 +63,7 @@ describe("generatePalette (uicolors mode)", () => {
 
   it("locks the exact input color to the requested shade when lockShade is set", () => {
     const palette = generatePalette(parseHex("086839"), {
+      algorithm: "uicolors",
       lockShade: parseShadeNumber("500"),
     });
     const shade500 = palette.shades.find((shade) => shade.number === 500);
@@ -72,9 +73,9 @@ describe("generatePalette (uicolors mode)", () => {
   });
 });
 
-describe("generatePalette (oklch mode)", () => {
+describe("generatePalette (default oklch mode)", () => {
   it("produces strictly decreasing perceptual lightness and avoids neon chroma blowouts", () => {
-    const palette = generatePalette(parseHex("086839"), { algorithm: "oklch" });
+    const palette = generatePalette(parseHex("086839"));
     assert.equal(palette.algorithm, "oklch");
     assert.equal(palette.closestFamily, undefined);
     assert.equal(palette.shades.length, 11);
@@ -140,32 +141,32 @@ describe("formatPalette (--json and --shadcn)", () => {
 });
 
 describe("runCli", () => {
-  it("prints the exact copy-paste table on valid input", () => {
-    let stdout = "";
-    let stderr = "";
-    const code = runCli(["086839"], {
-      stdout: (text) => (stdout += text),
-      stderr: (text) => (stderr += text),
-    });
-    assert.equal(code, 0);
-    assert.equal(stderr, "");
-    assert.equal(stdout, `${EXPECTED_086839_TABLE}\n`);
-  });
-
-  it("supports --lock, --oklch, --json, and --shadcn", () => {
-    let jsonOut = "";
+  it("uses oklch by default and supports --uicolors for exact uicolors.app parity", () => {
+    let defaultOut = "";
     assert.equal(
-      runCli(["086839", "--oklch", "--json"], {
-        stdout: (text) => (jsonOut += text),
+      runCli(["086839", "--json"], {
+        stdout: (text) => (defaultOut += text),
         stderr: () => {},
       }),
       0,
     );
-    assert.equal((JSON.parse(jsonOut) as Palette).algorithm, "oklch");
+    assert.equal((JSON.parse(defaultOut) as Palette).algorithm, "oklch");
 
+    let uicolorsOut = "";
+    let stderr = "";
+    const code = runCli(["086839", "--uicolors"], {
+      stdout: (text) => (uicolorsOut += text),
+      stderr: (text) => (stderr += text),
+    });
+    assert.equal(code, 0);
+    assert.equal(stderr, "");
+    assert.equal(uicolorsOut, `${EXPECTED_086839_TABLE}\n`);
+  });
+
+  it("supports --lock, --json, and --shadcn", () => {
     let shadcnOut = "";
     assert.equal(
-      runCli(["086839", "--oklch", "--shadcn"], {
+      runCli(["086839", "--shadcn"], {
         stdout: (text) => (shadcnOut += text),
         stderr: () => {},
       }),

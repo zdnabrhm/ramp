@@ -29,13 +29,13 @@ const USAGE = `Usage: ramp <hex> [options]
 
 Examples:
   ramp 086839
-  ramp 086839 --oklch
   ramp '#086839' --lock 500
-  ramp 086839 --oklch --shadcn
+  ramp 086839 --shadcn
   ramp 086839 --json
+  ramp 086839 --uicolors
 
 Options:
-  --oklch         Generate a perceptually uniform OKLCH ramp
+  --uicolors      Use the uicolors.app HSL reference-matching algorithm
   --lock <shade>  Lock the input color to a specific shade (50..950)
   --json          Output structured JSON
   --shadcn        Output shadcn/ui :root and .dark CSS variables
@@ -65,7 +65,7 @@ function parseArgs(argv: readonly string[]): ParsedCommand {
   }
 
   let rawHex: string | undefined;
-  let algorithm: PaletteAlgorithm = "uicolors";
+  let algorithm: PaletteAlgorithm = "oklch";
   let lockShade: GenerateOptions["lockShade"];
   let format: OutputFormat | undefined;
 
@@ -78,8 +78,8 @@ function parseArgs(argv: readonly string[]): ParsedCommand {
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
-    if (arg === "--oklch") {
-      algorithm = "oklch";
+    if (arg === "--uicolors") {
+      algorithm = "uicolors";
       continue;
     }
 
