@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { formatPaletteTable } from "./format.js";
+import { formatPalette, type OutputFormat } from "./format.js";
 import {
   generatePalette,
   parseHex,
   parseShadeNumber,
   type GenerateOptions,
   type HexColor,
+  type PaletteAlgorithm,
 } from "./palette.js";
 
 export type CliIo = {
@@ -17,16 +18,27 @@ export type CliIo = {
 
 type ParsedCommand =
   | { readonly kind: "help" }
-  | { readonly kind: "generate"; readonly hex: HexColor; readonly options: GenerateOptions };
+  | {
+      readonly kind: "generate";
+      readonly hex: HexColor;
+      readonly options: GenerateOptions;
+      readonly format: OutputFormat;
+    };
 
-const USAGE = `Usage: ramp <hex> [--lock <shade>]
+const USAGE = `Usage: ramp <hex> [options]
 
 Examples:
   ramp 086839
+  ramp 086839 --oklch
   ramp '#086839' --lock 500
+  ramp 086839 --oklch --shadcn
+  ramp 086839 --json
 
 Options:
+  --oklch         Generate a perceptually uniform OKLCH ramp
   --lock <shade>  Lock the input color to a specific shade (50..950)
+  --json          Output structured JSON
+  --shadcn        Output shadcn/ui :root and .dark CSS variables
   -h, --help      Show this help message`;
 
 export function runCli(argv: readonly string[], io: CliIo): number {
@@ -38,7 +50,7 @@ export function runCli(argv: readonly string[], io: CliIo): number {
     }
 
     const palette = generatePalette(command.hex, command.options);
-    io.stdout(`${formatPaletteTable(palette)}\n`);
+    io.stdout(`${formatPalette(palette, command.format)}\n`);
     return 0;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -53,10 +65,34 @@ function parseArgs(argv: readonly string[]): ParsedCommand {
   }
 
   let rawHex: string | undefined;
+  let algorithm: PaletteAlgorithm = "uicolors";
   let lockShade: GenerateOptions["lockShade"];
+  let format: OutputFormat | undefined;
+
+  const setFormat = (next: OutputFormat) => {
+    if (format !== undefined && format !== next) {
+      throw new Error(`Cannot combine --${format} and --${next}. Choose one output format.`);
+    }
+    format = next;
+  };
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
+    if (arg === "--oklch") {
+      algorithm = "oklch";
+      continue;
+    }
+
+    if (arg === "--json") {
+      setFormat("json");
+      continue;
+    }
+
+    if (arg === "--shadcn") {
+      setFormat("shadcn");
+      continue;
+    }
+
     if (arg === "--lock") {
       const value = argv[++i];
       if (!value) {
@@ -87,8 +123,15 @@ function parseArgs(argv: readonly string[]): ParsedCommand {
   }
 
   const hex = parseHex(rawHex);
-  const options: GenerateOptions = lockShade !== undefined ? { lockShade } : {};
-  return { kind: "generate", hex, options };
+  const options: GenerateOptions =
+    lockShade !== undefined ? { algorithm, lockShade } : { algorithm };
+
+  return {
+    kind: "generate",
+    hex,
+    options,
+    format: format ?? "table",
+  };
 }
 
 function isMainModule(): boolean {
