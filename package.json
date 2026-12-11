@@ -1,0 +1,24 @@
+{
+  "name": "ramp",
+  "version": "1.0.0",
+  "type": "module",
+  "bin": {
+    "ramp": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc && chmod +x dist/cli.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "chroma-js": "^3.1.2"
+  },
+  "devDependencies": {
+    "@types/chroma-js": "^3.1.0",
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}
