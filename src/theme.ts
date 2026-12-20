@@ -13,7 +13,6 @@ import {
   measureBrandIntensity,
   type GenerateOptions,
   type Palette,
-  type PaletteAlgorithm,
   type Shade,
   type ShadeNumber,
 } from "./palette.ts";
@@ -63,7 +62,6 @@ export type ShadcnTokens = {
 
 export type Theme = {
   readonly input: HexColor;
-  readonly algorithm: PaletteAlgorithm;
   readonly gamut: Gamut;
   readonly brand: Palette;
   readonly neutral: Palette;
@@ -82,7 +80,6 @@ const NEUTRAL_TINT_CURVE = [
 ] as const;
 
 export function generateTheme(input: HexColor, options: GenerateOptions = {}): Theme {
-  const algorithm = options.algorithm ?? "oklch";
   const gamut = options.gamut ?? "srgb";
   const brand = generatePalette(input, options);
   const intensity = measureBrandIntensity(input);
@@ -111,7 +108,6 @@ export function generateTheme(input: HexColor, options: GenerateOptions = {}): T
 
   return {
     input,
-    algorithm,
     gamut,
     brand,
     neutral,

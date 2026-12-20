@@ -69,12 +69,6 @@ const LMS_TO_XYZ: Mat3 = [
   [-0.0763729366746601, -0.4214933324022432, 1.5869240198367816],
 ];
 
-const LAB_XN = 0.95047;
-const LAB_YN = 1;
-const LAB_ZN = 1.08883;
-const LAB_KE = 216 / 24389;
-const LAB_KK = 24389 / 27;
-
 export function parseHex(raw: string): HexColor {
   const trimmed = raw.trim();
   const match = HEX_PATTERN.exec(trimmed);
@@ -237,32 +231,8 @@ export function rgbToHsl(rgb: Rgb): Hsl {
   return { h: normalizeHue(h * 60), s, l };
 }
 
-export function hslToRgb(hsl: Hsl): Rgb {
-  const h = normalizeHue(hsl.h);
-  const s = hsl.s;
-  const l = hsl.l;
-
-  if (s === 0) {
-    return { r: l, g: l, b: l };
-  }
-
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
-  const p = 2 * l - q;
-  const hNorm = h / 360;
-
-  return {
-    r: hueToChannel(p, q, hNorm + 1 / 3),
-    g: hueToChannel(p, q, hNorm),
-    b: hueToChannel(p, q, hNorm - 1 / 3),
-  };
-}
-
 export function hexToHsl(hex: HexColor): Hsl {
   return rgbToHsl(hexToRgb(hex));
-}
-
-export function hslToHex(hsl: Hsl): HexColor {
-  return rgbToHex(hslToRgb(hsl));
 }
 
 export function relativeLuminance(hex: HexColor): number {
@@ -304,54 +274,6 @@ export function apcaContrast(text: HexColor, bg: HexColor): number {
   }
 
   return Math.round(output * 1000) / 10;
-}
-
-export function deltaECmc(a: HexColor, b: HexColor): number {
-  const [l1, a1, b1] = hexToLab(a);
-  const [l2, a2, b2] = hexToLab(b);
-
-  const c1 = Math.hypot(a1, b1);
-  const c2 = Math.hypot(a2, b2);
-  const sl = l1 < 16 ? 0.511 : (0.040975 * l1) / (1 + 0.01765 * l1);
-  const sc = (0.0638 * c1) / (1 + 0.0131 * c1) + 0.638;
-  const h1 = c1 < 1e-6 ? 0 : normalizeHue((Math.atan2(b1, a1) * 180) / Math.PI);
-  const t =
-    h1 >= 164 && h1 <= 345
-      ? 0.56 + Math.abs(0.2 * Math.cos(((h1 + 168) * Math.PI) / 180))
-      : 0.36 + Math.abs(0.4 * Math.cos(((h1 + 35) * Math.PI) / 180));
-  const c4 = c1 ** 4;
-  const f = Math.sqrt(c4 / (c4 + 1900));
-  const sh = sc * (f * t + 1 - f);
-
-  const dL = l1 - l2;
-  const dC = c1 - c2;
-  const dA = a1 - a2;
-  const dB = b1 - b2;
-  const dH2 = dA * dA + dB * dB - dC * dC;
-
-  const v1 = dL / sl;
-  const v2 = dC / sc;
-  return Math.sqrt(Math.max(0, v1 * v1 + v2 * v2 + dH2 / (sh * sh)));
-}
-
-function hexToLab(hex: HexColor): Vec3 {
-  const [x, y, z] = rgbToXyz(hexToRgb(hex));
-  const f = (value: number) =>
-    value > LAB_KE ? Math.cbrt(value) : (LAB_KK * value + 16) / 116;
-  const fx = f(x / LAB_XN);
-  const fy = f(y / LAB_YN);
-  const fz = f(z / LAB_ZN);
-  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
-}
-
-function hueToChannel(p: number, q: number, tRaw: number): number {
-  let t = tRaw;
-  if (t < 0) t += 1;
-  if (t > 1) t -= 1;
-  if (t < 1 / 6) return p + (q - p) * 6 * t;
-  if (t < 1 / 2) return q;
-  if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-  return p;
 }
 
 function mulMat3(matrix: Mat3, vector: Vec3): Vec3 {

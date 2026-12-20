@@ -9,7 +9,6 @@ import {
   type Gamut,
   type GenerateOptions,
   type HexColor,
-  type PaletteAlgorithm,
 } from "./palette.ts";
 import { generateTheme } from "./theme.ts";
 
@@ -41,10 +40,8 @@ Examples:
   ramp 086839 --css
   ramp 086839 --json
   ramp 086839 --p3
-  ramp 086839 --uicolors
 
 Options:
-  --uicolors      Use the uicolors.app HSL reference-matching algorithm
   --lock <shade>  Lock the input color to a specific shade (50..950)
   --p3            Emit Display P3 gamut OKLCH values with sRGB hex fallbacks
   --theme         Include tinted neutral and harmonized semantic ramps
@@ -93,7 +90,6 @@ function parseArgs(argv: readonly string[]): ParsedCommand {
   }
 
   let rawHex: string | undefined;
-  let algorithm: PaletteAlgorithm = "oklch";
   let gamut: Gamut = "srgb";
   let lockShade: GenerateOptions["lockShade"];
   let format: OutputFormat | undefined;
@@ -109,11 +105,6 @@ function parseArgs(argv: readonly string[]): ParsedCommand {
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
-    if (arg === "--uicolors") {
-      algorithm = "uicolors";
-      continue;
-    }
-
     if (arg === "--p3") {
       gamut = "p3";
       continue;
@@ -178,19 +169,9 @@ function parseArgs(argv: readonly string[]): ParsedCommand {
     throw new Error("Missing hex color.\n\n" + USAGE);
   }
 
-  if (format === "css" && algorithm === "uicolors") {
-    throw new Error(
-      "Cannot combine --css and --uicolors. Live CSS relative colors require OKLCH mode.",
-    );
-  }
-
-  if (gamut === "p3" && algorithm === "uicolors") {
-    throw new Error("Cannot combine --p3 and --uicolors. Display P3 gamut requires OKLCH mode.");
-  }
-
   const hex = parseHex(rawHex);
   const options: GenerateOptions =
-    lockShade !== undefined ? { algorithm, gamut, lockShade } : { algorithm, gamut };
+    lockShade !== undefined ? { gamut, lockShade } : { gamut };
 
   return {
     kind: "generate",
