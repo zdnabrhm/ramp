@@ -1,3 +1,11 @@
+import {
+  hexToOklch,
+  maxChroma,
+  normalizeHue,
+  parseHex,
+  shortestHueDelta,
+} from "./color.ts";
+
 export const SHADE_NUMBERS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
 
 export type ShadeNumber = (typeof SHADE_NUMBERS)[number];
@@ -11,6 +19,23 @@ export type ReferenceFamily = {
   readonly name: string;
   readonly isGray: boolean;
   readonly shades: readonly ReferenceShade[];
+};
+
+export type ReferenceCurveSample = {
+  readonly hueDelta: number;
+  readonly relC: number;
+  readonly anchorRelC: number;
+};
+
+type CurvePoint = {
+  readonly l: number;
+  readonly h: number;
+  readonly relC: number;
+};
+
+type FamilyProfile = {
+  readonly midH: number;
+  readonly points: readonly CurvePoint[];
 };
 
 export const REFERENCE_FAMILIES: readonly ReferenceFamily[] = [
@@ -38,3 +63,93 @@ export const REFERENCE_FAMILIES: readonly ReferenceFamily[] = [
   { name: "Yellow Mud", isGray: false, shades: [{ number: 50, hex: "#fefee8" }, { number: 100, hex: "#fcfdc5" }, { number: 200, hex: "#fcfc8f" }, { number: 300, hex: "#faf54f" }, { number: 400, hex: "#f5e91d" }, { number: 500, hex: "#e2d10c" }, { number: 600, hex: "#c0a607" }, { number: 700, hex: "#977b09" }, { number: 800, hex: "#7c610f" }, { number: 900, hex: "#695113" }, { number: 950, hex: "#3d2c06" }] },
   { name: "Mud", isGray: false, shades: [{ number: 50, hex: "#fcfee8" }, { number: 100, hex: "#f6fdc7" }, { number: 200, hex: "#f0fb94" }, { number: 300, hex: "#e7f756" }, { number: 400, hex: "#def025" }, { number: 500, hex: "#cbdb0f" }, { number: 600, hex: "#aeb609" }, { number: 700, hex: "#8d8e0b" }, { number: 800, hex: "#737110" }, { number: 900, hex: "#625f13" }, { number: 950, hex: "#383606" }] },
 ] as const;
+
+let cachedProfiles: readonly FamilyProfile[] | undefined;
+
+export function sampleReferenceCurve(
+  hue: number,
+  targetL: number,
+  anchorL: number,
+): ReferenceCurveSample {
+  const profiles = getFamilyProfiles();
+  const normalizedHue = normalizeHue(hue);
+
+  let prev = profiles[profiles.length - 1]!;
+  let next = profiles[0]!;
+  for (let i = 0; i < profiles.length; i++) {
+    const candidate = profiles[i]!;
+    if (candidate.midH >= normalizedHue) {
+      next = candidate;
+      prev = profiles[(i - 1 + profiles.length) % profiles.length]!;
+      break;
+    }
+  }
+
+  const span = normalizeHue(next.midH - prev.midH) || 360;
+  const weight = normalizeHue(normalizedHue - prev.midH) / span;
+
+  const prevAtTarget = sampleProfile(prev, targetL);
+  const prevAtAnchor = sampleProfile(prev, anchorL);
+  const nextAtTarget = sampleProfile(next, targetL);
+  const nextAtAnchor = sampleProfile(next, anchorL);
+
+  const prevDelta = shortestHueDelta(prevAtAnchor.h, prevAtTarget.h);
+  const nextDelta = shortestHueDelta(nextAtAnchor.h, nextAtTarget.h);
+
+  return {
+    hueDelta: prevDelta + weight * (nextDelta - prevDelta),
+    relC: prevAtTarget.relC + weight * (nextAtTarget.relC - prevAtTarget.relC),
+    anchorRelC: prevAtAnchor.relC + weight * (nextAtAnchor.relC - prevAtAnchor.relC),
+  };
+}
+
+function getFamilyProfiles(): readonly FamilyProfile[] {
+  if (cachedProfiles) return cachedProfiles;
+
+  cachedProfiles = REFERENCE_FAMILIES.filter(
+    (family) => !family.isGray && !family.name.includes("Mud"),
+  )
+    .map((family) => {
+      const points = family.shades.map((shade) => {
+        const oklch = hexToOklch(parseHex(shade.hex));
+        const mc = maxChroma(oklch.l, oklch.h, "srgb");
+        return {
+          l: oklch.l,
+          h: oklch.h,
+          relC: mc > 0.001 ? Math.min(1, oklch.c / mc) : 0,
+        };
+      });
+      return {
+        midH: points[5]!.h,
+        points,
+      };
+    })
+    .sort((a, b) => a.midH - b.midH);
+
+  return cachedProfiles;
+}
+
+function sampleProfile(profile: FamilyProfile, l: number): { readonly h: number; readonly relC: number } {
+  const { points } = profile;
+  const lightest = points[0]!;
+  if (l >= lightest.l) return { h: lightest.h, relC: lightest.relC };
+
+  const darkest = points[points.length - 1]!;
+  if (l <= darkest.l) return { h: darkest.h, relC: darkest.relC };
+
+  for (let i = 0; i < points.length - 1; i++) {
+    const high = points[i]!;
+    const low = points[i + 1]!;
+    if (l <= high.l && l >= low.l) {
+      const span = high.l - low.l;
+      const t = span > 0 ? (high.l - l) / span : 0;
+      return {
+        h: normalizeHue(high.h + t * shortestHueDelta(high.h, low.h)),
+        relC: high.relC + t * (low.relC - high.relC),
+      };
+    }
+  }
+
+  const mid = points[5]!;
+  return { h: mid.h, relC: mid.relC };
+}
