@@ -10,20 +10,6 @@ import {
 } from "../src/palette.ts";
 import { generateTheme, type Theme } from "../src/theme.ts";
 
-const EXPECTED_086839_UICOLORS: readonly (readonly [number, string, string, string])[] = [
-  [50, "#edfff5", "147 100% 96%", ""],
-  [100, "#d6ffe9", "148 100% 92%", ""],
-  [200, "#afffd4", "148 100% 84%", ""],
-  [300, "#71ffb5", "149 100% 72%", ""],
-  [400, "#2cfc90", "149 97% 58%", ""],
-  [500, "#01e66f", "149 99% 45%", ""],
-  [600, "#00bf5c", "149 100% 37%", ""],
-  [700, "#009549", "149 100% 29%", ""],
-  [800, "#06753d", "150 90% 24%", ""],
-  [900, "#086839", "151 86% 22%", "Yes"],
-  [950, "#00361d", "152 100% 11%", ""],
-];
-
 const CROSS_HUE_INPUTS = [
   "086839",
   "facc15",
@@ -168,46 +154,7 @@ describe("CSS Color 4 OKLCH table regression", () => {
   });
 });
 
-describe("generatePalette (uicolors mode)", () => {
-  it("matches uicolors.app hex and HSL values for #086839 exactly", () => {
-    const palette = generatePalette(parseHex("086839"), { algorithm: "uicolors" });
-    assert.equal(palette.algorithm, "uicolors");
-    assert.equal(palette.gamut, "srgb");
-    assert.equal(palette.closestFamily, "Green");
-
-    const actual = palette.shades.map((shade) => [
-      shade.number,
-      shade.hex,
-      `${shade.hsl.h} ${shade.hsl.s}% ${shade.hsl.l}%`,
-      shade.locked ? "Yes" : "",
-    ]);
-    assert.deepEqual(actual, EXPECTED_086839_UICOLORS);
-  });
-
-  it("selects a non-Neutral gray family for low-saturation inputs", () => {
-    const palette = generatePalette(parseHex("#6e7378"), { algorithm: "uicolors" });
-    assert.ok(
-      palette.closestFamily && ["Slate", "Gray", "Zinc", "Stone"].includes(palette.closestFamily),
-    );
-    assert.notEqual(palette.closestFamily, "Neutral");
-    const locked = palette.shades.filter((shade) => shade.locked);
-    assert.equal(locked.length, 1);
-    assert.equal(locked[0]?.hex, "#6e7378");
-  });
-
-  it("locks the exact input color to the requested shade when lockShade is set", () => {
-    const palette = generatePalette(parseHex("086839"), {
-      algorithm: "uicolors",
-      lockShade: parseShadeNumber("500"),
-    });
-    const shade500 = palette.shades.find((shade) => shade.number === 500);
-    assert.equal(shade500?.hex, "#086839");
-    assert.equal(shade500?.locked, true);
-    assert.equal(palette.shades.filter((shade) => shade.locked).length, 1);
-  });
-});
-
-describe("generatePalette (upgraded oklch mode)", () => {
+describe("generatePalette", () => {
   it("preserves monotonic luminance across diverse hues and extreme locks", () => {
     for (const raw of CROSS_HUE_INPUTS) {
       const palette = generatePalette(parseHex(raw));
@@ -389,7 +336,7 @@ describe("generateTheme and output adapters", () => {
 });
 
 describe("runCli", () => {
-  it("supports default table, --theme --json, --tailwind, --css, --p3, and --uicolors", () => {
+  it("supports default table, --theme --json, --tailwind, --css, and color flags", () => {
     let defaultJson = "";
     assert.equal(
       runCli(["086839", "--json"], {
@@ -399,7 +346,7 @@ describe("runCli", () => {
       0,
     );
     const parsedPalette = JSON.parse(defaultJson) as Palette;
-    assert.equal(parsedPalette.algorithm, "oklch");
+    assert.equal(parsedPalette.gamut, "srgb");
     assert.equal(typeof parsedPalette.shades[0]!.oklch.c, "number");
 
     let themeJson = "";
@@ -455,24 +402,13 @@ describe("runCli", () => {
       0,
     );
     assert.doesNotMatch(noColorOut, /\x1b\[/);
-
-    let uicolorsOut = "";
-    assert.equal(
-      runCli(["086839", "--uicolors"], {
-        stdout: (text) => (uicolorsOut += text),
-        stderr: () => {},
-      }),
-      0,
-    );
-    assert.match(uicolorsOut, /900\s+#086839\s+151 86% 22%/);
   });
 
-  it("rejects invalid inputs and incompatible flag combinations", () => {
+  it("rejects invalid inputs, unknown options, and conflicting format flags", () => {
     const cases: readonly (readonly [readonly string[], RegExp])[] = [
       [["not-a-hex"], /Invalid hex color/],
+      [["086839", "--uicolors"], /Unknown option: --uicolors/],
       [["086839", "--json", "--shadcn"], /Cannot combine --json and --shadcn/],
-      [["086839", "--css", "--uicolors"], /Cannot combine --css and --uicolors/],
-      [["086839", "--p3", "--uicolors"], /Cannot combine --p3 and --uicolors/],
     ];
 
     for (const [argv, expected] of cases) {

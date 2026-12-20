@@ -40,7 +40,6 @@ Run `./dist/cli.js <hex> [options]` or use `ramp` if it is on your PATH. Pass th
 - `--theme` includes brand-tinted neutrals and harmonized `destructive`, `warning`, `success`, and `info` ramps.
 - `--p3` outputs Display P3 gamut OKLCH values while keeping sRGB hex fallbacks.
 - `--no-color` disables ANSI truecolor swatches on TTY output.
-- `--uicolors` uses the legacy [UI Colors](https://uicolors.app/) HSL reference-matching algorithm.
 
 ## Export
 

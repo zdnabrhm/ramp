@@ -16,7 +16,6 @@ export {
   type GenerateOptions,
   type HexColor,
   type Palette,
-  type PaletteAlgorithm,
   type Shade,
   type ShadeContrast,
   type ShadeNumber,
