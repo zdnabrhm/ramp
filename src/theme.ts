@@ -96,7 +96,7 @@ export function generateTheme(input: HexColor, options: GenerateOptions = {}): T
   const semanticScale = Math.min(1, Math.max(0.72, intensity.chromaScale));
   const semantic: SemanticRamps = {
     destructive: generateContrastRamp({ hue: 25, chromaScale: semanticScale, gamut }),
-    warning: generateContrastRamp({ hue: 75, chromaScale: semanticScale, gamut }),
+    warning: generateContrastRamp({ hue: 75, anchorL: 0.769, chromaScale: semanticScale, gamut }),
     success: generateContrastRamp({ hue: 150, chromaScale: semanticScale, gamut }),
     info: generateContrastRamp({ hue: 250, chromaScale: semanticScale, gamut }),
   };

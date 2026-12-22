@@ -273,6 +273,19 @@ describe("generateTheme and output adapters", () => {
     assert.ok(grayTheme.neutral.shades.every((shade) => shade.oklch.c === 0));
   });
 
+  it("keeps light warning shades amber instead of lime for every brand", () => {
+    for (const raw of ["4b5bd6", "086839", "dc2626", "facc15", "808080", "0f172a"]) {
+      const { warning } = generateTheme(parseHex(raw)).semantic;
+      for (const shade of warning.shades.filter(({ number }) => number <= 200)) {
+        const { h } = shade.oklch;
+        assert.ok(
+          h >= 80 && h <= 102,
+          `#${raw} warning ${shade.number} (${shade.hex}) hue ${h} is outside amber 80-102`,
+        );
+      }
+    }
+  });
+
   it("outputs full shadcn tokens where every foreground/background pair passes WCAG AA", () => {
     for (const raw of ["086839", "facc15", "dbeafe", "dc2626", "0f172a"]) {
       const theme = generateTheme(parseHex(raw));
