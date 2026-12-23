@@ -286,8 +286,21 @@ describe("generateTheme and output adapters", () => {
     }
   });
 
+  it("gives brands without color a near-white dark primary and full-strength status colors", () => {
+    const vivid = generateTheme(parseHex("0000ff"));
+    for (const raw of ["000000", "181818", "808080", "ffffff"]) {
+      const theme = generateTheme(parseHex(raw));
+      const primary = theme.tokens.dark.primary.hex;
+      assert.ok(
+        independentWcagContrast(primary, "#09090b") >= 15,
+        `#${raw} dark primary ${primary} is not near white`,
+      );
+      assert.deepEqual(theme.semantic, vivid.semantic);
+    }
+  });
+
   it("outputs full shadcn tokens where every foreground/background pair passes WCAG AA", () => {
-    for (const raw of ["086839", "facc15", "dbeafe", "dc2626", "0f172a"]) {
+    for (const raw of ["086839", "facc15", "dbeafe", "dc2626", "0f172a", "000000", "808080", "ffffff"]) {
       const theme = generateTheme(parseHex(raw));
       const css = formatTheme(theme, "shadcn");
       const rootMatch = /:root\s*\{([\s\S]*?)\}/.exec(css);

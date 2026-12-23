@@ -93,7 +93,8 @@ export function generateTheme(input: HexColor, options: GenerateOptions = {}): T
     disableHueDrift: true,
   });
 
-  const semanticScale = Math.min(1, Math.max(0.72, intensity.chromaScale));
+  const isAchromatic = intensity.chromaScale === 0;
+  const semanticScale = isAchromatic ? 1 : Math.max(0.72, intensity.chromaScale);
   const semantic: SemanticRamps = {
     destructive: generateContrastRamp({ hue: 25, chromaScale: semanticScale, gamut }),
     warning: generateContrastRamp({ hue: 75, anchorL: 0.769, chromaScale: semanticScale, gamut }),
@@ -103,7 +104,7 @@ export function generateTheme(input: HexColor, options: GenerateOptions = {}): T
 
   const tokens = {
     light: buildLightTokens(brand, neutral, semantic, options.lockShade !== undefined),
-    dark: buildDarkTokens(brand, neutral, semantic, intensity.hue, tintFactor),
+    dark: buildDarkTokens(brand, neutral, semantic, intensity.hue, tintFactor, isAchromatic),
   };
 
   return {
@@ -196,6 +197,7 @@ function buildDarkTokens(
   semantic: SemanticRamps,
   hue: number,
   tintFactor: number,
+  isAchromatic: boolean,
 ): ShadcnTokens {
   const background = hexToken(oklchToHex({ l: 0.145, c: 0.006 * tintFactor, h: hue }));
   const elevated = hexToken(oklchToHex({ l: 0.205, c: 0.008 * tintFactor, h: hue }));
@@ -208,7 +210,11 @@ function buildDarkTokens(
     shadeToken(requireShade(neutral, 100)),
   ]);
 
-  const primary = pickDarkAccent(brand, background.hex, [400, 500, 300, 200, 600, 100]);
+  const primary = pickDarkAccent(
+    brand,
+    background.hex,
+    isAchromatic ? [100, 200, 300, 400] : [400, 500, 300, 200, 600, 100],
+  );
   const primaryForeground = pickForeground(primary.hex, [
     shadeToken(requireShade(brand, 950)),
     shadeToken(requireShade(brand, 50)),
